@@ -487,6 +487,51 @@
     return { daftar: daftarPkt, totalKm: Math.round(totalKm * 10) / 10 };
   }
 
+  function cekHpSiapKurir(S, minBat) {
+    if (!S || !S.hp) return null;
+    var D = g.KK_DIRI;
+    var pbAda = !!(S.hp.pbPasang && D && D.pbRingkasan && D.pbRingkasan(S).adaDaya);
+    if ((S.hp.baterai || 0) <= (minBat || 1) && !pbAda) {
+      return '🔋 Baterai HP habis (' + Math.round(S.hp.baterai || 0) + '%)! Sambungkan Power Bank atau cas HP di Hub/warkop dulu agar bisa scan/Maps/POD.';
+    }
+    if (D && D.adaWifi && !D.adaWifi(S)) {
+      if (S.hp.masaAktif != null && S.hari > S.hp.masaAktif) return '📶 Masa aktif kartu HP habis! Isi pulsa dulu di Gadget & Kuota.';
+      if ((S.hp.kuota || 0) <= 0.001 && (S.hp.pulsa || 0) < 1500) return '📶 Kuota internet & pulsa habis! Isi kuota dulu agar bisa akses aplikasi kurir & upload POD.';
+    }
+    return null;
+  }
+
+  function kurasHpKurir(S, mahPakai, kuotaGb) {
+    if (!S || !S.hp) return 0;
+    var D = g.KK_DIRI;
+    var hm = D && D.hpAktif ? D.hpAktif(S) : null;
+    var mah = (hm && hm.mah) || 5000;
+    var bh = (D && D.bhHpAktif && hm) ? D.bhHpAktif(S, hm.id) : 100;
+    var mahEf = Math.max(1200, mah * (bh / 100));
+    var pakaiPb = false;
+    if (D && D.pbDipakaiList && D.pbModel && S.hp.pbMilik) {
+      var pbs = D.pbDipakaiList(S);
+      for (var i = 0; i < pbs.length; i++) {
+        var stP = S.hp.pbMilik[pbs[i]], pmP = D.pbModel(pbs[i]);
+        if (stP && pmP && stP.sisaMah > 0) {
+          var ef = pmP.realCapacity ? 1.0 : 0.8;
+          stP.sisaMah = Math.max(0, stP.sisaMah - (mahPakai / ef));
+          pakaiPb = true;
+          break;
+        }
+      }
+    }
+    var pctTurun = 0;
+    if (!pakaiPb) {
+      pctTurun = (mahPakai / mahEf) * 100;
+      S.hp.baterai = Math.max(0, (S.hp.baterai || 0) - pctTurun);
+    }
+    if (kuotaGb > 0 && D && D.pakaiKuota && (!D.adaWifi || !D.adaWifi(S))) {
+      D.pakaiKuota(S, kuotaGb);
+    }
+    return Math.round(pctTurun * 10) / 10;
+  }
+
   /* 2. Scan Barcode, Sortir & Muat Kloter Paket */
   function scanMuatKloter(S) {
     var k = siapkan(S), h = harian(S), p = perusahaanDari(k.perusahaan);
@@ -495,6 +540,7 @@
     if (!h.diHub) return 'Kamu belum di Hub. Berangkat ke Hub dulu.';
     if (h.bawaPaket > 0) return 'Kendaraanmu sudah memuat ' + h.bawaPaket + ' paket! Berangkat antar dulu.';
     if (h.sisaHub <= 0) return 'Semua paket jatah areamu di Hub sudah diambil habis! Silakan Pick Up Seller atau Setor COD & Closing.';
+    var erHp = cekHpSiapKurir(S, 3); if (erHp) return erHp;
     var kap = kapasitasKloter(S);
     var ambil = Math.min(kap, h.sisaHub);
     var jmlCod = Math.max(1, Math.round(ambil * (p.codRasio + (Math.random() - 0.5) * 0.12)));
@@ -509,19 +555,21 @@
     h.daftarPaket = hasilPkt.daftar;
     h.idxPaket = 0;
     h.diRumah = false;
+    /* P877: Kamera scanner barcode menyala 15-20 mnt saat scan resi + sinkron manifest ke server Hub */
+    var batScan = kurasHpKurir(S, Math.round(ambil * 6.5), Math.round(ambil * 0.002 * 1000) / 1000);
     /* Memakan 20 menit sortir & scan barcode di rak */
     S.menit = (S.menit || 0) + 20;
     if (S.diri) S.diri.stamina = Math.max(5, (S.diri.stamina || 60) - 4);
     var kmEst = hasilPkt.totalKm;
     h.kmKloter = kmEst;
-    h.log.unshift('📱 Scan & muat Kloter #' + h.kloterKe + ': ' + ambil + ' paket (' + jmlCod + ' COD) → Kec. ' + h.bawaArea.nama + '.');
+    h.log.unshift('📱 Scan & muat Kloter #' + h.kloterKe + ': ' + ambil + ' paket (' + jmlCod + ' COD) → Kec. ' + h.bawaArea.nama + (batScan > 0 ? (' · 🔋-' + batScan + '%') : ' · 🔋PB') + '.');
     return {
       ok: true,
       ambil: ambil,
       cod: jmlCod,
       km: kmEst,
       area: h.bawaArea.nama,
-      teks: '📱 Selesai scan barcode & susun ' + ambil + ' paket (' + jmlCod + ' COD, ' + (ambil - jmlCod) + ' Non-COD) ke ' + (k.armada === 'mobil' ? 'bagasi mobil' : tasInfo(k.tasId).nama) + ' — rute Kec. ' + h.bawaArea.nama + ' (~' + kmEst + ' km). Silakan berangkat ke Rumah #1!'
+      teks: '📱 Selesai scan barcode & susun ' + ambil + ' paket (' + jmlCod + ' COD, ' + (ambil - jmlCod) + ' Non-COD) ke ' + (k.armada === 'mobil' ? 'bagasi mobil' : tasInfo(k.tasId).nama) + ' — rute Kec. ' + h.bawaArea.nama + ' (~' + kmEst + ' km)' + (batScan > 0 ? (' · 🔋HP -' + batScan + '%') : ' · 🔋Power Bank') + '. Berangkat ke Rumah #1 lewat HUD!'
     };
   }
 
@@ -546,10 +594,11 @@
     return h.daftarPaket[h.idxPaket];
   }
 
-  /* P876: Rencana berkendara nyata menuju Rumah #X berikutnya (animasi jalan + bensin + aus + stamina) */
+  /* P876: Rencana berkendara nyata menuju Rumah #X berikutnya (animasi jalan + bensin + aus + stamina + HP Maps) */
   function rencanaKeRumah(S) {
     var k = siapkan(S), h = pastikanDaftarPaket(S), p = perusahaanDari(k.perusahaan);
     var er = cekKendaraanSiap(S); if (er) return er;
+    var erHp = cekHpSiapKurir(S, 1); if (erHp) return erHp;
     var pk = paketSekarang(S);
     if (!pk) return 'Tidak ada paket tersisa di kloter ini.';
     if (h.diRumah) return 'Kamu sudah berada di depan Rumah #' + pk.no + ' (' + pk.nama + '). Selesaikan POD/RTS dulu!';
@@ -578,11 +627,14 @@
     h.diHub = false;
     h.diRumah = true;
     var isHujan = !!(g.KK_DUNIA && g.KK_DUNIA.hujanSekarang && g.KK_DUNIA.hujanSekarang(S));
+    var jamKini = (mnt(S) / 60);
+    var terik = !isHujan && jamKini >= 11 && jamKini <= 15 && k.armada !== 'mobil';
     var kabar = [];
     if (S.diri) {
-      S.diri.stamina = Math.max(4, (S.diri.stamina || 60) - (isHujan ? 1.4 : 0.9));
+      S.diri.stamina = Math.max(4, (S.diri.stamina || 60) - (isHujan ? 1.4 : terik ? 1.2 : 0.9));
       S.diri.kenyang = Math.max(0, (S.diri.kenyang || 60) - 0.5);
-      S.diri.minum = Math.max(0, (S.diri.minum || 60) - 0.7);
+      S.diri.minum = Math.max(0, (S.diri.minum || 60) - (terik ? 1.3 : 0.7));
+      if (terik && S.diri.kebersihan != null) S.diri.kebersihan = Math.max(10, S.diri.kebersihan - 0.6);
     }
     if (g.KK_REAL && g.KK_REAL.catatAusPerjalanan) {
       var kbAus = g.KK_REAL.catatAusPerjalanan(S, k.armada === 'mobil' ? 'mobil' : 'motor', kmTempuh || pk.km || 0.5, null);
@@ -601,7 +653,11 @@
     var pk = paketSekarang(S);
     if (!pk) return 'Semua paket di kloter ini sudah selesai diantar.';
     if (!h.diRumah) return 'Berangkat berkendara dulu ke Rumah #' + pk.no + ' sebelum menyerahkan paket!';
+    var erHp = cekHpSiapKurir(S, 1); if (erHp) return erHp;
     var fUp = skalaUpah(S), peak = h.peak || infoPeakSeason(S);
+    var isHujan = !!(g.KK_DUNIA && g.KK_DUNIA.hujanSekarang && g.KK_DUNIA.hujanSekarang(S));
+    /* P877: Kamera foto POD + telepon/WA penerima + upload foto resi ke server ekspedisi (4 MB & ~22 mAh) */
+    kurasHpKurir(S, pk.cod ? 26 : 20, 0.004);
     /* Hanya waktu serah-terima di depan rumah (foto POD / hitung kembalian COD); waktu & bensin perjalanan sudah berjalan saat transit! */
     S.menit = (S.menit || 0) + (pk.cod ? 2 : 1);
     var tarifP = bulat((k.armada === 'mobil' ? p.tarifPaketMobil : p.tarifPaketMotor) * j.multInsentif * peak.bonusMult * fUp, 100);
@@ -621,6 +677,13 @@
         h.codMasukHari = (h.codMasukHari || 0) + pk.codNom;
       }
       msg = '📸 #' + pk.no + ' ' + pk.nama + ' POD sukses!' + (pk.cod ? (' 💵 COD +' + rp(pk.codNom, S)) : '') + ' · +' + rp(tarifP, S);
+      /* Risiko paket basah saat hujan deras jika masih pakai tas standar motor */
+      var antiAir = k.armada === 'mobil' || k.tasId !== 'tas_kecil';
+      if (isHujan && !antiAir && Math.random() < 0.05) {
+        var klaimB = bulat(25000 * fUp, 5000);
+        k.potonganBulan = (k.potonganBulan || 0) + klaimB;
+        msg += ' 🌧️ Paket basah (belum pakai Tas Bronjong anti-air, klaim -' + rp(klaimB, S) + ')!';
+      }
     }
     /* Cek bonus target harian tercapai */
     var bnsT = bulat(p.bonusTarget * peak.bonusMult * fUp, 5000);

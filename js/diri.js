@@ -1205,14 +1205,16 @@
     if (!d.sakit && S.hari > (d.kebalSampai || -1) && j > 0) {
       var hujan = g.KK_DUNIA && g.KK_DUNIA.hujanSekarang(S);
       var naikMobilOnline = S.ojek && S.ojek.online && (S.ojek.mode === 'mobil' || S.ojek.mode === 'pikap');
-      var diluarHujan = hujan && d.posisi !== 'kos' && !(S.mobil && (!S.ojek.online || naikMobilOnline));
+      var kurirGerakHjn = !!(S.kurirEks && S.kurirEks.aktif && S.transit && (S.transit.ke === 'kurir_rumah' || S.transit.ke === 'kurir_hub' || S.transit.ke === 'kurir_pickup'));
+      var naikMobilKurir = !!(kurirGerakHjn && S.kurirEks.armada === 'mobil');
+      var diluarHujan = hujan && d.posisi !== 'kos' && !(S.mobil && (!S.ojek.online || naikMobilOnline) && !(kurirGerakHjn && !naikMobilKurir));
       var pakaiJas = diluarHujan && punyaJasHujan(S);
       S.pakaiJasHujanAktif = !!pakaiJas;
       var faktorJas = pakaiJas ? 0.15 : 1.0; /* Jas hujan melindungi 85% dari risiko sakit kehujanan */
       var pSakit = 0, idPenyakit = 'demam', lvParah = 'ringan';
       if (d.stamina < 12) { pSakit = 0.04; idPenyakit = 'tifus'; lvParah = 'berat'; }
       else if (d.kenyang < 8 || (d.asamLambung || 0) >= 82) { pSakit = 0.03; idPenyakit = 'maag'; lvParah = d.kenyang < 4 ? 'agak_parah' : 'sedang'; }
-      else if (diluarHujan && S.ojek && S.ojek.online) { pSakit = 0.028 * faktorJas; idPenyakit = Math.random() < 0.5 ? 'masukangin' : 'flu'; lvParah = Math.random() < 0.35 ? 'agak_parah' : 'sedang'; }
+      else if (diluarHujan && ((S.ojek && S.ojek.online) || (kurirGerakHjn && !naikMobilKurir))) { pSakit = 0.028 * faktorJas; idPenyakit = Math.random() < 0.5 ? 'masukangin' : 'flu'; lvParah = Math.random() < 0.35 ? 'agak_parah' : 'sedang'; }
       else if (diluarHujan) { pSakit = 0.012 * faktorJas; idPenyakit = 'masukangin'; lvParah = 'ringan'; }
       else if (d.stamina < 18) { pSakit = 0.018; idPenyakit = 'demam'; lvParah = d.stamina < 14 ? 'agak_parah' : 'ringan'; }
       if (pSakit > 0 && Math.random() < pSakit * j) {
@@ -1250,7 +1252,8 @@
       var diRumahListrik = d.posisi === 'kos' && !S.rumah.padam;
       var sedangWarkopTravel = !!(S.travel && S.travel.aktif && S.travel.status === 'tunggu');
       var diStop = !!d.diTempat && !sedangGerak; /* P553/P557: sedang singgah di tempat (berhenti, bukan saat jalan) */
-      var listrikTersedia = !sedangGerak && (diRumahListrik || hotelAktif(S) || diStop || !!(S.ojek && S.ojek.diWarkop) || sedangWarkopTravel || !!(d.diTempat && d.diTempat.colokan) || diKapalSkrg || (d.posisi === 'kedai' && !(S.usaha && S.usaha.berhentiSewa) && (!g.KK_USAHA || g.KK_USAHA.listrikNyala(S)))); /* P415 + P556 + P598: colokan rumah, hotel, warkop, kapal penyeberangan */
+      var diHubKurir = !!(S.kurirEks && S.kurirEks.aktif && S.kurirEks.harian && S.kurirEks.harian.hari === S.hari && S.kurirEks.harian.diHub && !sedangGerak);
+      var listrikTersedia = !sedangGerak && (diRumahListrik || hotelAktif(S) || diStop || diHubKurir || !!(S.ojek && S.ojek.diWarkop) || sedangWarkopTravel || !!(d.diTempat && d.diTempat.colokan) || diKapalSkrg || (d.posisi === 'kedai' && !(S.usaha && S.usaha.berhentiSewa) && (!g.KK_USAHA || g.KK_USAHA.listrikNyala(S)))); /* P415 + P556 + P598 + P877: colokan rumah, hotel, warkop, Hub kurir, kapal */
       if (sedangGerak && S.hp.cas) S.hp.cas = false;
       var cabutListrikPb = !!(listrikTersedia && (diRumahListrik || S.hp.cas));
       if (S.hp.pbAutoPasang) autoPasangPb(S, listrikTersedia, kabar, cabutListrikPb);
@@ -1316,16 +1319,18 @@
         if (S.hp.cas && !bisaCas) S.hp.cas = false;
         var pakaiOjek = S.ojek && S.ojek.online;
         var sedangTrip = pakaiOjek && S.ojek.trip;
+        var pakaiKurir = !!(S.kurirEks && S.kurirEks.aktif && S.kurirEks.harian && S.kurirEks.harian.hari === S.hari && S.kurirEks.harian.absen && !S.kurirEks.harian.closing);
+        var gerakKurir = !!(S.transit && (S.transit.ke === 'kurir_rumah' || S.transit.ke === 'kurir_pickup' || S.transit.ke === 'kurir_hub' || S.transit.ke === 'kurir_kloter'));
         var pakaiTravel = S.travel && S.travel.aktif;
         var sedangTransit = !!(S.transit);
         var apkNm = S._apkAktif || '';
         var fakApk = 0;
-        if (apkNm === 'peta' || apkNm === 'driver') fakApk = 0.85;
+        if (apkNm === 'peta' || apkNm === 'driver' || apkNm === 'kurir') fakApk = 0.85;
         else if (apkNm === 'sosmed' || apkNm === 'mall' || apkNm === 'otomotif' || apkNm === 'toko') fakApk = 0.72;
         else if (apkNm) fakApk = 0.48;
         var maDasar = maAktifHp(hm);
-        /* P382: Konsumsi baterai HP realistis sesuai APK yg dibuka, navigasi GPS trip, browsing, & standby */
-        var fakAkt = sedangTrip ? 1.05 : Math.max(fakApk, pakaiOjek ? 0.55 : 0.015); /* P433: arus APK hiburan dihitung terpisah di hiburanJalan (tidak dobel) */
+        /* P382 + P877: Konsumsi baterai HP realistis sesuai APK, navigasi GPS ojol/kurir paket, kamera/manifest, & standby */
+        var fakAkt = (sedangTrip || gerakKurir) ? 1.12 : Math.max(fakApk, (pakaiOjek || pakaiKurir) ? 0.56 : 0.015); /* P433: arus APK hiburan dihitung terpisah di hiburanJalan (tidak dobel) */
         var butuhMah = maDasar * fakAkt * j;
         var bhAkt = bhHpAktif(S, hm.id);
         var mahEfektif = Math.max(1200, mah * (bhAkt / 100));
@@ -1377,7 +1382,8 @@
           }
         }
       }
-      /* kuota terpakai sangat presisi saat online narik ojol (Google Maps / Apple Maps & order) tanpa WiFi */
+      /* kuota terpakai sangat presisi saat online narik ojol / shift kurir paket (Google Maps + sinkron manifest) tanpa WiFi */
+      var shiftKurirKuota = !!(S.kurirEks && S.kurirEks.aktif && S.kurirEks.harian && S.kurirEks.harian.hari === S.hari && S.kurirEks.harian.absen && !S.kurirEks.harian.closing);
       if (S.ojek && S.ojek.online && !adaWifi(S)) {
         var kuotaMapsJam = S.ojek.trip ? 0.048 : 0.028; /* 48 MB/jam saat navigasi trip, 28 MB/jam saat standby */
         var ck = pakaiKuota(S, kuotaMapsJam * j);
@@ -1388,6 +1394,13 @@
             g.KK_OJEK.offline(S, true);
             kabar.push('Akun driver ojol otomatis offline: ' + ck);
           }
+        }
+      } else if (shiftKurirKuota && !adaWifi(S)) {
+        var gerakKrQ = !!(S.transit && (S.transit.ke === 'kurir_rumah' || S.transit.ke === 'kurir_pickup' || S.transit.ke === 'kurir_hub'));
+        var kuotaKrJam = gerakKrQ ? 0.052 : 0.024; /* 52 MB/jam navigasi Maps + GPS kurir, 24 MB/jam standby manifest */
+        var ckKr = pakaiKuota(S, kuotaKrJam * j);
+        if (ckKr !== true && !gerakKrQ && Math.random() < 0.15) {
+          kabar.push('📶 ' + ckKr);
         }
       }
       /* P84 (Fase C): Tingkat kebersihan & kebutuhan buang air (WC) berjalan alami tiap jam */
