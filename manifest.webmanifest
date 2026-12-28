@@ -1,0 +1,26 @@
+{
+  "name": "The Driver 2",
+  "short_name": "The Driver 2",
+  "start_url": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0f1d24",
+  "theme_color": "#0f1d24",
+  "icons": [
+    {
+      "src": "img/ikon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "img/ikon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "id": "./"
+}

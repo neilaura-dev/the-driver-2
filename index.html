@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<style>/* P440: aplikasi terpasang (APK/PWA) dibuka saat HP tegak → layar gelap polos sebentar sampai sistem memutar ke horizontal; tidak ada portal miring / tahapan */
+html.tunggu-putar, html.tunggu-putar body { background: #0f1d24 !important; }
+html.tunggu-putar body > * { visibility: hidden !important; }
+/* P449: layar gelap polos sampai game siap (portal setengah jadi tidak pernah tampil) */
+html:not(.siap-tampil), html:not(.siap-tampil) body { background: #0f1d24 !important; }
+html:not(.siap-tampil) body > * { visibility: hidden !important; }</style>
+<script>(function () { try {
+  var potret = innerHeight > innerWidth && innerWidth <= 900;
+  var terpasang = (matchMedia && (matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: standalone)').matches)) || /; wv\)/.test(navigator.userAgent);
+  if (potret && terpasang) {
+    var d = document.documentElement; d.classList.add('tunggu-putar');
+    var lepas = function () { d.classList.remove('tunggu-putar'); };
+    try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function () {}); } catch (e) {}
+    addEventListener('resize', function () { if (innerWidth > innerHeight) lepas(); });
+    setTimeout(lepas, 500); /* cepat lepas jika sistem tidak memutar layar */
+  }
+  setTimeout(function () { document.documentElement.classList.add('siap-tampil'); }, 4000); /* cadangan cepat agar layar gelap tidak pernah menutupi game */
+} catch (e) {} })();</script>
+<title>The Driver 2</title>
+<meta name="theme-color" content="#0f1d24">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/ikon-192.png">
+<link rel="apple-touch-icon" href="img/ikon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800&display=swap" media="print" onload="this.media='all'">
+<noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@600;700;800&display=swap"></noscript>
+<link rel="stylesheet" href="css/game.css?v=161">
+<link rel="stylesheet" href="css/segar.css?v=42">
+<link rel="stylesheet" href="css/pro.css?v=29">
+</head>
+<body>
+<div id="app">
+  <canvas id="adegan" aria-label="Adegan The Driver di jalan dan rumah"></canvas>
+
+  <header id="hud" hidden>
+    <div class="kartu-hud tanggal"><span class="foto-wajah foto-hud" id="h-foto"></span><div class="tgl-teks"><b id="h-hari">Senin, 6 Januari</b><span id="h-tahun">2020 · Hari ke-1</span></div></div>
+    <div class="kartu-hud jam" id="h-jam-kartu"><div class="jam-atas"><b id="h-jam">06.00</b><span id="h-jarak" class="jarak-badge" hidden>🏠 +0km</span></div><span id="h-kec" class="hud-kec">📍 Pontianak Kota</span><span id="h-pop" class="hud-pop">👥 685rb · ☀️ 30°C</span></div>
+    <button id="h-uang" class="kartu-hud uang mode-driver" type="button" aria-label="Lihat ringkasan harian">
+      <span><small id="h-dompet-nama">Dompet</small><b id="h-dompet">Rp0</b></span>
+      <span><small id="h-merchant-nama">QRIS</small><b id="h-merchant">Rp0</b></span>
+      <span><small id="h-bank-nama">Bank</small><b id="h-bank">Rp0</b></span>
+      <span><small id="h-ojol-nama">Ojol</small><b id="h-ojol">Rp0</b></span>
+      <span><small>Antre</small><b id="h-antre">0</b></span>
+    </button>
+    <div id="h-chip" class="chips"></div>
+  </header>
+
+  <div id="gelap" hidden></div>
+  <div id="toast" hidden></div>
+  <div id="hb-live-dock" class="hb-live-dock" hidden></div>
+
+  <footer id="bawah" hidden>
+    <button id="ibadah-btn" class="ibadah-pill" type="button" hidden></button>
+    <button id="kerja-btn" class="kerja-pill" type="button" hidden></button>
+    <button id="cepat-btn" class="kerja-pill cepat-pill" type="button" hidden></button>
+    <div id="kedai-aksi" class="chip-baris kos-aksi" hidden></div>
+    <div id="kos-aksi" class="chip-baris kos-aksi" hidden></div>
+    <div id="ojek-panel" class="ojek-panel" hidden></div>
+    <div id="travel-panel" class="ojek-panel travel-panel" hidden></div>
+    <div id="jendela-dock" class="kabin-dock jendela-dock" hidden></div>
+    <div id="kabin-dock" class="kabin-dock" hidden></div>
+    <div id="transit-panel" class="ojek-panel transit-panel" hidden></div>
+    <button id="b-aksi" class="aksi" type="button" hidden>Mulai</button>
+    <div class="baris">
+      <div class="dok dok-utama">
+        <button id="b-home" class="nav-btn" type="button" aria-label="Rumah">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 11.5 12 4l8.5 7.5M6 10v9.5h12V10M10 19.5v-5h4v5"/></svg>
+          <span>Rumah</span>
+        </button>
+        <button id="b-hp" class="nav-btn nav-hp" type="button" aria-label="Buka Menu">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="6" y="2.5" width="12" height="19" rx="3"/><path d="M10.5 18.5h3"/></svg>
+          <span>Menu</span>
+        </button>
+        <button id="b-karakter" class="nav-btn" type="button" aria-label="Aksi karakter">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7.5" r="3.5"/><path d="M5 21c.8-4 3.6-6.5 7-6.5s6.2 2.5 7 6.5"/></svg>
+          <span>Aksi</span>
+        </button>
+        <button id="b-atur" class="nav-btn" type="button" aria-label="Pengaturan">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg>
+          <span>Atur</span>
+        </button>
+      </div>
+    </div>
+    <button id="h-diri" class="kartu-hud diri dok-diri" type="button" aria-label="Kondisi badan: makan & minum, stamina, HB, HP, bensin"></button>
+  </footer>
+
+  <button id="b-hud-bersih" class="hud-bersih-btn" type="button" hidden aria-label="Mode Layar Bersih" title="Sembunyikan/Tampilkan HUD">👁️</button>
+  <button id="popup-teman" class="popup-bulat" type="button" hidden aria-label="Klip kiriman"></button>
+
+  <section id="layar-awal" class="layar portal-horizontal">
+    <div class="portal-kiri">
+      <div class="logo-portal"><img src="img/ikon-192.png" alt="" width="72" height="72"></div>
+      <div class="portal-teks">
+        <span class="portal-badge">SIMULASI OJOL &amp; KURIR EKSPEDISI · INDONESIA &amp; DUNIA</span>
+        <h1 class="judul-game">The Driver 2<small>Narik Gojek &amp; Grab Mode Lengkap (Ride, Food, Send, Mart, Car) serta Kurir Ekspedisi (SPX, J&amp;T, JNE, SiCepat). Jaga badan, bangun hidupmu di jalan.</small></h1>
+      </div>
+    </div>
+    <div class="portal-kanan">
+      <div class="tombol-dua">
+        <button id="b-lanjut" class="aksi" type="button" hidden>▶ Lanjutkan Permainan</button>
+        <button id="b-baru-driver" class="aksi" type="button">🚀 Mulai Baru</button>
+        <button id="b-load-save" class="tombol-lain" type="button">📂 Load Save (5 Slot)</button>
+      </div>
+      <p id="info-simpan" class="kecil"></p>
+    </div>
+    <p class="versi-game">THE DRIVER 2 · VERSI 2.0 OJOL &amp; KURIR</p>
+  </section>
+
+  <section id="layar-karakter" class="layar" hidden>
+    <h1 class="judul-game" style="font-size:26px">Buat karaktermu<small style="margin-top:3px;font-size:13px">Atur identitas & tampilan wajah sebelum mulai di Januari 2020.</small></h1>
+    <div class="kartu-form">
+      <div class="karakter-preview" style="align-items:flex-start">
+        <div style="display:flex;flex-direction:column;gap:4px;align-items:center">
+          <canvas id="cv-awal-char" width="160" height="210" style="width:92px;height:122px;border-radius:12px;background:#e8cfa9;flex-shrink:0;border:1px solid rgba(0,0,0,.14)"></canvas>
+          <div style="display:flex;gap:3px">
+            <button type="button" class="chip-tombol" style="padding:2px 6px;font-size:10px" data-awal-eks="senyum">😊</button>
+            <button type="button" class="chip-tombol" style="padding:2px 6px;font-size:10px" data-awal-eks="netral">😐</button>
+            <button type="button" class="chip-tombol" style="padding:2px 6px;font-size:10px" data-awal-eks="cool">😎</button>
+            <button type="button" class="chip-tombol" style="padding:2px 6px;font-size:10px" id="b-awal-acak" title="Acak semua">🎲</button>
+          </div>
+        </div>
+        <div style="min-width:0;flex:1">
+          <b id="awal-nama-prev">Driver</b>
+          <small id="awal-usia-prev">Cewek · Usia 23 tahun · Tahun 2020</small>
+          <small id="awal-info-prev">Islam · Suku Jawa</small>
+          <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:4px" id="awal-preset-bar"></div>
+        </div>
+      </div>
+      <div class="form-grid-2">
+        <label class="form-lbl">Nama karakter<input id="in-awal-nama" class="input-teks" type="text" maxlength="24" placeholder="Mis. Budi / Sari"></label>
+        <label class="form-lbl">Tanggal lahir (TTL)<input id="in-awal-ttl" class="input-teks" type="date" value="1996-05-15" min="1945-01-01" max="2002-12-31"></label>
+      </div>
+      <div class="form-lbl">Pilih karakter permanen
+        <div class="opsi-chip">
+          <button type="button" class="chip-tombol" data-awal-gender="cowok">👦 Cowok</button>
+          <button type="button" class="chip-tombol pilih" data-awal-gender="cewek">👧 Cewek</button>
+        </div>
+      </div>
+      <div class="form-grid-2">
+        <label class="form-lbl">Agama<select id="in-awal-agama" class="input-teks"></select></label>
+        <label class="form-lbl">Etnis / Suku<select id="in-awal-etnis" class="input-teks"></select></label>
+      </div>
+      <label class="form-lbl">Motor lama bawaan<select id="in-awal-motor" class="input-teks"><option value="f1zr">Yamaha F1ZR 2-tak (murah, ringan)</option><option value="satria120">Suzuki Satria 120 R 2-tak (kencang)</option><option value="rxking135">Yamaha RX-King 135 2-tak (buas, paling haus)</option></select></label>
+      <label class="form-lbl">Pendidikan Terakhir<select id="in-awal-didik" class="input-teks"><option value="sma">SMA / SMK</option><option value="d3">D3 Diploma</option><option value="s1">S1 Sarjana</option><option value="s2">S2 Magister</option></select></label>
+      <div id="awal-cewek-ed" class="form-lbl" style="margin-top:6px">
+        <div class="opsi-chip" id="awal-ed-tabs" style="margin-bottom:8px">
+          <button type="button" class="chip-tombol pilih" data-ed-tab="tubuh">Tubuh</button>
+          <button type="button" class="chip-tombol" data-ed-tab="rambut">Rambut</button>
+          <button type="button" class="chip-tombol" data-ed-tab="mata">Mata</button>
+          <button type="button" class="chip-tombol" data-ed-tab="alis">Alis</button>
+          <button type="button" class="chip-tombol" data-ed-tab="hidung">Hidung</button>
+          <button type="button" class="chip-tombol" data-ed-tab="mulut">Mulut</button>
+          <button type="button" class="chip-tombol" data-ed-tab="baju">Pakaian</button>
+        </div>
+        <div id="awal-ed-isi"></div>
+      </div>
+    </div>
+    <div class="form-aksi-bawah">
+      <button id="b-kembali-karakter" class="tombol-lain" type="button">Kembali</button>
+      <button id="b-lanjut-karakter" class="aksi" type="button">Lanjut pilih kota ›</button>
+    </div>
+  </section>
+
+  <section id="layar-kota" class="layar" hidden>
+    <h1 class="judul-game" style="font-size:28px">Mulai di ibu kota mana?<small style="font-size:13px;margin-top:4px">Semua 38 ibu kota provinsi Indonesia dan ibu kota negara lain · Mulai Januari 2020.</small></h1>
+    <div id="kota-filter" class="kota-filter"></div>
+    <div id="kota-daftar" class="kota-daftar"></div>
+    <button id="b-kembali" class="tombol-lain" type="button">Kembali</button>
+  </section>
+
+  <section id="layar-hunian" class="layar" hidden>
+    <h1 class="judul-game" style="font-size:26px">Pilih tempat tinggal awal<small id="hunian-sub" style="font-size:13px;margin-top:4px">Kos, kontrakan, atau apartemen dengan suasana ruangan berbeda.</small></h1>
+    <div id="hunian-tab" class="kota-filter"></div>
+    <div id="hunian-daftar" class="kota-daftar"></div>
+    <button id="b-kembali-hunian" class="tombol-lain" type="button">Kembali pilih kota</button>
+  </section>
+
+  <section id="layar-qris" class="layar" hidden>
+    <h1 class="judul-game" style="font-size:32px">Dompet digital utama?<small>Dipakai menerima bayaran penumpang non-tunai, lalu dipindah ke bank.</small></h1>
+    <div id="qris-daftar" class="kota-daftar"></div>
+    <button id="b-kembali-qris" class="tombol-lain" type="button">Kembali</button>
+  </section>
+
+  <section id="layar-bank" class="layar" hidden>
+    <h1 class="judul-game" style="font-size:32px">Rekening di bank mana?<small>Tabungan, cicilan, dan tagihan dibayar dari sini. Total modal awal Rp10.000.000 (Rp9.850.000 bank + Rp150.000 dompet tunai).</small></h1>
+    <div id="bank-daftar" class="kota-daftar"></div>
+    <button id="b-kembali-bank" class="tombol-lain" type="button">Kembali</button>
+  </section>
+
+  <section id="racik" class="racik" hidden aria-label="Racik pesanan">
+    <div class="racik-kepala">
+      <div id="r-gelas" class="gelas kosong"><div id="r-isi" class="gelas-isi"></div></div>
+      <div class="racik-info"><b id="r-nama"></b><span id="r-harga"></span><div id="r-resep" class="resep"></div></div>
+      <button id="r-tunda" class="tutup-x" type="button" aria-label="Tunda racik">×</button>
+    </div>
+    <p id="r-pesan" class="racik-pesan"></p>
+    <div id="r-bahan" class="bahan-grid"></div>
+  </section>
+
+  <div id="lembar" class="lembar" hidden><div id="lembar-isi" class="lembar-isi" role="dialog" aria-modal="true"></div></div>
+  <div id="putar-layar" class="putar-layar" hidden>
+    <div style="font-size:44px">📱↪️</div>
+    <b>Putar HP ke Mode Horizontal</b>
+    <p>Game ini khusus layar horizontal (landscape). Miringkan HP kamu atau tekan tombol di bawah.</p>
+    <button id="b-paksa-landscape" class="aksi" type="button">🚀 Masuk Mode Horizontal</button>
+  </div>
+</div>
+
+<script src="js/data/nyata.js?v=144"></script>
+<script src="js/data/kendaraan_jp_kr.js?v=1"></script>
+<script src="js/data/sejarah.js?v=18"></script>
+<script src="js/data/katalog_nyata.js?v=101"></script>
+<script src="js/data/aplikasi_hp.js?v=1"></script>
+<script src="js/data/game_wifi.js?v=106"></script>
+<script src="js/data/kalbar.js?v=87"></script>
+<script src="js/data/kalteng.js?v=71"></script>
+<script src="js/data/kaltim.js?v=4"></script>
+<script src="js/data/kalsel.js?v=3"></script>
+<script src="js/data/kaltara.js?v=2"></script>
+<script src="js/data/jakarta.js?v=1"></script>
+<script src="js/data/banten.js?v=1"></script>
+<script src="js/data/jabar.js?v=1"></script>
+<script src="js/data/jateng.js?v=1"></script>
+<script src="js/data/diy.js?v=1"></script>
+<script src="js/data/jatim.js?v=2"></script>
+<script src="js/data/bali.js?v=1"></script>
+<script src="js/data/ntb.js?v=1"></script>
+<script src="js/data/ntt.js?v=1"></script>
+<script src="js/data/sulsel.js?v=1"></script>
+<script src="js/data/sulbar.js?v=1"></script>
+<script src="js/data/sultra.js?v=1"></script>
+<script src="js/data/sulteng.js?v=1"></script>
+<script src="js/data/gorontalo.js?v=1"></script>
+<script src="js/data/sulut.js?v=1"></script>
+<script src="js/data/maluku.js?v=1"></script>
+<script src="js/data/malut.js?v=1"></script>
+<script src="js/data/papuabaratdaya.js?v=1"></script>
+<script src="js/data/papuabarat.js?v=1"></script>
+<script src="js/data/papua.js?v=1"></script>
+<script src="js/data/papuatengah.js?v=1"></script>
+<script src="js/data/papuapegunungan.js?v=1"></script>
+<script src="js/data/papuaselatan.js?v=1"></script>
+<script src="js/data/singapura.js?v=2"></script>
+<script src="js/data/malaysia.js?v=3"></script>
+<script src="js/data/brunei.js?v=2"></script>
+<script src="js/data/timorleste.js?v=1"></script>
+<script src="js/data/thailand.js?v=2"></script>
+<script src="js/data/myanmar.js?v=2"></script>
+<script src="js/data/laos.js?v=3"></script>
+<script src="js/data/kamboja.js?v=2"></script>
+<script src="js/data/vietnam.js?v=3"></script>
+<script src="js/data/filipina.js?v=3"></script>
+<script src="js/data/bangladesh.js?v=3"></script>
+<script src="js/data/india.js?v=6"></script>
+<script src="js/data/pakistan.js?v=2"></script>
+<script src="js/data/iran.js?v=4"></script>
+<script src="js/data/irak.js?v=4"></script>
+<script src="js/data/kuwait.js?v=2"></script>
+<script src="js/data/yordania.js?v=2"></script>
+<script src="js/data/arabsaudi.js?v=2"></script>
+<script src="js/data/oman.js?v=2"></script>
+<script src="js/data/yaman.js?v=2"></script>
+<script src="js/data/uea.js?v=2"></script>
+<script src="js/data/qatar.js?v=2"></script>
+<script src="js/data/bahrain.js?v=2"></script>
+<script src="js/data/asia_timur.js?v=7"></script>
+<script src="js/data/tiongkok.js?v=1"></script>
+<script src="js/data/taiwan.js?v=2"></script>
+<script src="js/data/koreaselatan.js?v=2"></script>
+<script src="js/data/jepang.js?v=1"></script>
+<script src="js/data/tajikistan.js?v=2"></script>
+<script src="js/data/turkmenistan.js?v=2"></script>
+<script src="js/data/afghanistan.js?v=2"></script>
+<script src="js/data/kazakhstan.js?v=2"></script>
+<script src="js/data/uzbekistan.js?v=2"></script>
+<script src="js/data/kirgizstan.js?v=2"></script>
+<script src="js/data/asia_lengkap.js?v=6"></script>
+<script src="js/data/azerbaijan.js?v=2"></script>
+<script src="js/data/georgia.js?v=2"></script>
+<script src="js/data/armenia.js?v=2"></script>
+<script src="js/data/mongolia.js?v=2"></script>
+<script src="js/data/koreautara.js?v=2"></script>
+<script src="js/data/suriah.js?v=2"></script>
+<script src="js/data/lebanon.js?v=2"></script>
+<script src="js/data/palestina.js?v=2"></script>
+<script src="js/data/nepal.js?v=2"></script>
+<script src="js/data/srilanka.js?v=2"></script>
+<script src="js/data/bhutan.js?v=2"></script>
+<script src="js/data/maladewa.js?v=2"></script>
+<script src="js/data/turki.js?v=3"></script>
+<script src="js/data/siprus.js?v=4"></script>
+<script src="js/data/yunani.js?v=4"></script>
+<script src="js/data/bulgaria.js?v=3"></script>
+<script src="js/data/rumania.js?v=3"></script>
+<script src="js/data/serbia.js?v=4"></script>
+<script src="js/data/makedonia.js?v=3"></script>
+<script src="js/data/albania.js?v=4"></script>
+<script src="js/data/montenegro.js?v=5"></script>
+<script src="js/data/bosnia.js?v=4"></script>
+<script src="js/data/kroasia.js?v=4"></script>
+<script src="js/data/slovenia.js?v=3"></script>
+<script src="js/data/hungaria.js?v=4"></script>
+<script src="js/data/austria.js?v=4"></script>
+<script src="js/data/ceko.js?v=3"></script>
+<script src="js/data/slovakia.js?v=3"></script>
+<script src="js/data/polandia.js?v=3"></script>
+<script src="js/data/jerman.js?v=6"></script>
+<script src="js/data/swiss.js?v=4"></script>
+<script src="js/data/italia.js?v=3"></script>
+<script src="js/data/eropa_tengah.js?v=5"></script>
+<script src="js/data/belanda.js?v=4"></script>
+<script src="js/data/belgia.js?v=4"></script>
+<script src="js/data/prancis.js?v=5"></script>
+<script src="js/data/spanyol.js?v=6"></script>
+<script src="js/data/portugal.js?v=3"></script>
+<script src="js/data/inggris.js?v=4"></script>
+<script src="js/data/irlandia.js?v=3"></script>
+<script src="js/data/eropa_barat.js?v=6"></script>
+<script src="js/data/denmark.js?v=3"></script>
+<script src="js/data/swedia.js?v=3"></script>
+<script src="js/data/norwegia.js?v=3"></script>
+<script src="js/data/finlandia.js?v=3"></script>
+<script src="js/data/islandia.js?v=3"></script>
+<script src="js/data/lituania.js?v=3"></script>
+<script src="js/data/latvia.js?v=3"></script>
+<script src="js/data/estonia.js?v=3"></script>
+<script src="js/data/eropa_utara_timur.js?v=5"></script>
+<script src="js/data/rusia.js?v=1"></script>
+<script src="js/data/menu.js?v=4"></script>
+<script src="js/data/aceh.js?v=1"></script>
+<script src="js/data/sumut.js?v=1"></script>
+<script src="js/data/sumbar.js?v=1"></script>
+<script src="js/data/riau.js?v=1"></script>
+<script src="js/data/kepri.js?v=1"></script>
+<script src="js/data/jambi.js?v=1"></script>
+<script src="js/data/sumsel.js?v=1"></script>
+<script src="js/data/babel.js?v=1"></script>
+<script src="js/data/bengkulu.js?v=1"></script>
+<script src="js/data/lampung.js?v=1"></script>
+<script src="js/data/mesir.js?v=1"></script>
+<script src="js/data/maroko.js?v=3"></script>
+<script src="js/data/aljazair.js?v=3"></script>
+<script src="js/data/tunisia.js?v=1"></script>
+<script src="js/data/libya.js?v=1"></script>
+<script src="js/data/sudan.js?v=1"></script>
+<script src="js/data/mauritania.js?v=1"></script>
+<script src="js/data/nigeria.js?v=1"></script>
+<script src="js/data/ghana.js?v=1"></script>
+<script src="js/data/pantaigading.js?v=1"></script>
+<script src="js/data/senegal.js?v=1"></script>
+<script src="js/data/mali.js?v=1"></script>
+<script src="js/data/burkinafaso.js?v=1"></script>
+<script src="js/data/niger.js?v=1"></script>
+<script src="js/data/guinea.js?v=1"></script>
+<script src="js/data/guineabissau.js?v=1"></script>
+<script src="js/data/sierraleone.js?v=1"></script>
+<script src="js/data/liberia.js?v=1"></script>
+<script src="js/data/togo.js?v=1"></script>
+<script src="js/data/benin.js?v=1"></script>
+<script src="js/data/gambia.js?v=1"></script>
+<script src="js/data/tanjungverde.js?v=1"></script>
+<script src="js/data/kenya.js?v=1"></script>
+<script src="js/data/tanzania.js?v=1"></script>
+<script src="js/data/uganda.js?v=1"></script>
+<script src="js/data/ethiopia.js?v=1"></script>
+<script src="js/data/rwanda.js?v=1"></script>
+<script src="js/data/burundi.js?v=1"></script>
+<script src="js/data/somalia.js?v=1"></script>
+<script src="js/data/djibouti.js?v=1"></script>
+<script src="js/data/eritrea.js?v=1"></script>
+<script src="js/data/sudanselatan.js?v=1"></script>
+<script src="js/data/madagaskar.js?v=1"></script>
+<script src="js/data/mauritius.js?v=1"></script>
+<script src="js/data/komoro.js?v=1"></script>
+<script src="js/data/seychelles.js?v=1"></script>
+<script src="js/data/malawi.js?v=1"></script>
+<script src="js/data/mozambik.js?v=1"></script>
+<script src="js/data/zambia.js?v=1"></script>
+<script src="js/data/zimbabwe.js?v=1"></script>
+<script src="js/data/rdkongo.js?v=1"></script>
+<script src="js/data/repkongo.js?v=1"></script>
+<script src="js/data/kamerun.js?v=1"></script>
+<script src="js/data/gabon.js?v=1"></script>
+<script src="js/data/guineakhatulistiwa.js?v=1"></script>
+<script src="js/data/chad.js?v=1"></script>
+<script src="js/data/afrikatengah.js?v=1"></script>
+<script src="js/data/saotome.js?v=1"></script>
+<script src="js/data/angola.js?v=1"></script>
+<script src="js/data/afrikaselatan.js?v=1"></script>
+<script src="js/data/namibia.js?v=1"></script>
+<script src="js/data/botswana.js?v=1"></script>
+<script src="js/data/eswatini.js?v=1"></script>
+<script src="js/data/lesotho.js?v=1"></script>
+<script src="js/data/amerika_utara.js?v=2"></script>
+<script src="js/data/amerika_tengah.js?v=2"></script>
+<script src="js/data/karibia.js?v=1"></script>
+<script src="js/data/amerika_selatan.js?v=2"></script>
+<script src="js/data/australia_nz.js?v=2"></script>
+<script src="js/data/oseania_pasifik.js?v=1"></script>
+<script src="js/data/kepulauan_dunia.js?v=5"></script>
+<script src="js/data/rute.js?v=221"></script>
+<script src="js/kalender.js?v=107"></script>
+<script src="js/simpan.js?v=8"></script>
+<script src="js/uang.js?v=116"></script>
+<script src="js/diri.js?v=255"></script>
+<script src="js/npc_pool.js?v=123"></script>
+<script src="js/teman.js?v=152"></script>
+<script src="js/motor.js?v=132"></script>
+<script src="js/mobil.js?v=126"></script>
+<script src="js/antarkota_motor.js?v=5"></script>
+<script src="js/ojek.js?v=172"></script>
+<script src="js/kerja_kurir.js?v=1"></script>
+<script src="js/properti.js?v=117"></script>
+<script src="js/dunia.js?v=124"></script>
+<script src="js/karakter_editor.js?v=115"></script>
+<script src="js/mobil_desain.js?v=172"></script>
+<script src="js/motor_desain.js?v=133"></script>
+<script src="js/adegan.js?v=349"></script>
+<script src="js/adegan_hb.js?v=44"></script>
+<script src="js/suara.js?v=116"></script>
+<script src="js/kehidupan.js?v=140"></script>
+<script src="js/data/katalog_online_plus.js?v=5"></script>
+<script src="js/ekosistem.js?v=142"></script>
+<script src="js/dunia_nyata.js?v=164"></script>
+<script src="js/sg_aturan.js?v=4"></script>
+<script src="js/ln_aturan.js?v=73"></script>
+<script src="js/pasar_kendaraan.js?v=3"></script>
+<script src="js/silsilah.js?v=4"></script>
+<script src="js/visa_warga.js?v=12"></script>
+<script src="js/mobil_pulang.js?v=1"></script>
+<script src="js/tanki.js?v=123"></script>
+<script src="js/rambut_trace.js?v=3"></script>
+<script src="js/cowok_trace.js?v=3"></script>
+<script src="js/ponsel.js?v=6"></script>
+<script src="js/tempat_makan.js?v=19"></script>
+<script src="js/td2_compat.js?v=1"></script>
+<script src="js/main.js?v=536"></script>
+</body>
+</html>
