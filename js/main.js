@@ -5135,25 +5135,29 @@
       (!h.closing && h.absen && h.bawaPaket <= 0 && (h.terkirim > 0 || totCod > 0) ? '<button type="button" class="chip-tombol pilih" style="background:#0f766e;color:#fff" data-aksi="kurirEks:closing">💵 ' + (totCod > 0 ? ('Setor COD ' + rupiahPendek(totCod) + ' &amp; ') : '') + 'Closing Hub</button>' : '') +
       '</div></div></div>';
 
-    /* P874/P875: Kartu Antar Satu Per Satu (Door-to-Door ke Rumah Penerima) */
+    /* P874/P876: Kartu Antar Satu Per Satu (Door-to-Door DENGAN Animasi Berkendara + Bensin + Aus) */
     var pkAkt = (h.bawaPaket > 0 && KR.paketSekarang) ? KR.paketSekarang(S) : null;
     if (pkAkt) {
       var totKloter = (h.daftarPaket && h.daftarPaket.length) || h.bawaPaket;
       var doneKloter = Math.max(0, totKloter - h.bawaPaket);
       var pctKloter = Math.round((doneKloter / Math.max(1, totKloter)) * 100);
-      html += '<div class="kartu-item" style="margin:6px 0;border:2px solid ' + (pkAkt.cod ? '#f59e0b' : '#0ea5e9') + ';background:rgba(15,23,42,.04)"><div style="width:100%">' +
-        '<div class="ki-top"><span class="ki-tag" style="background:' + p.warna + ';color:#fff">Rumah #' + pkAkt.no + '/' + totKloter + '</span>' +
+      var diRumahAkt = !!h.diRumah;
+      var ikonKendKr = k.armada === 'mobil' ? '🚗' : '🛵';
+      html += '<div class="kartu-item" style="margin:6px 0;border:2px solid ' + (diRumahAkt ? (pkAkt.cod ? '#f59e0b' : '#10b981') : '#0ea5e9') + ';background:rgba(15,23,42,.04)"><div style="width:100%">' +
+        '<div class="ki-top"><span class="ki-tag" style="background:' + p.warna + ';color:#fff">' + (diRumahAkt ? ('📍 Tiba di Rumah #' + pkAkt.no + '/' + totKloter) : ('Tujuan Rumah #' + pkAkt.no + '/' + totKloter)) + '</span>' +
         (pkAkt.cod ? ('<span class="ki-tag promo">💵 COD ' + formatUangAktif(pkAkt.codNom) + '</span>') : '<span class="ki-tag milik">✓ Non-COD</span>') +
-        '<span class="ki-tag">⏱️ ~' + pkAkt.menit + ' mnt</span></div>' +
+        '<span class="ki-tag">' + pkAkt.km + ' km · ~' + pkAkt.menit + ' mnt</span></div>' +
         '<div style="height:6px;background:rgba(148,163,184,.28);border-radius:99px;overflow:hidden;margin:4px 0 6px"><div style="height:100%;width:' + pctKloter + '%;background:' + p.warna + '"></div></div>' +
         '<b>🏠 ' + esc(pkAkt.nama) + ' · <small style="font-weight:700">' + esc(pkAkt.resi) + '</small></b>' +
-        '<small>📍 ' + esc(pkAkt.alamat) + '<br>📦 ' + esc(pkAkt.isi) + (pkAkt.dramaCod ? ' · <b style="color:#b91c1c">⚠️ Penerima minta buka paket dulu!</b>' : pkAkt.kosong ? ' · <b style="color:#b45309">⚠️ Rumah tampak sepi</b>' : '') + '</small>' +
+        '<small>📍 ' + esc(pkAkt.alamat) + '<br>📦 ' + esc(pkAkt.isi) +
+        (diRumahAkt ? (pkAkt.dramaCod ? ' · <b style="color:#b91c1c">⚠️ Penerima minta buka paket dulu!</b>' : pkAkt.kosong ? ' · <b style="color:#b45309">⚠️ Rumah tampak sepi</b>' : '') : '<br><i>Berkendara langsung ke alamat ini (pakai bensin/baterai, oli &amp; stamina nyata).</i>') +
+        '</small>' +
         '<div class="chip-baris" style="margin-top:8px;flex-wrap:wrap">' +
-        '<button type="button" class="chip-tombol pilih" style="background:' + p.warna + ';color:#fff" data-aksi="kurirEks:antarSatu|pod">' + (pkAkt.cod ? ('💵 Terima COD ' + rupiahPendek(pkAkt.codNom) + ' &amp; POD') : '📸 Foto POD &amp; Serahkan') + '</button>' +
-        '<button type="button" class="chip-tombol bahaya-kecil" data-aksi="kurirEks:antarSatu|rts">↩️ Gagal / RTS (RTH)</button>' +
-        '</div>' +
-        '<div style="margin-top:6px;text-align:right"><button type="button" class="chip-tombol" style="font-size:11px;opacity:.78;padding:3px 8px" data-aksi="kurirEks:antar">⏩ Skip / selesaikan otomatis sisa ' + h.bawaPaket + ' paket</button></div>' +
-        '</div></div>';
+        (diRumahAkt
+          ? ('<button type="button" class="chip-tombol pilih" style="background:' + p.warna + ';color:#fff" data-aksi="kurirEks:antarSatu|pod">' + (pkAkt.cod ? ('💵 Terima COD ' + rupiahPendek(pkAkt.codNom) + ' &amp; POD') : '📸 Foto POD &amp; Serahkan') + '</button>' +
+             '<button type="button" class="chip-tombol bahaya-kecil" data-aksi="kurirEks:antarSatu|rts">↩️ Gagal / RTS (RTH)</button>')
+          : ('<button type="button" class="chip-tombol pilih" style="background:' + p.warna + ';color:#fff" data-aksi="kurirEks:keRumah">' + ikonKendKr + ' Berangkat ke Rumah #' + pkAkt.no + ' (' + pkAkt.km + ' km · ~' + pkAkt.menit + ' mnt)</button>')) +
+        '</div></div></div>';
     }
 
     /* Upgrade Tas Kurir / Bronjong (untuk motor) & Ganti Armada */
@@ -5193,24 +5197,26 @@
   function berangkatKurirTransit(ke, km, mntDur, kend, ket, ekstra) {
     if (S.diri) S.diri.diHotelHari = null;
     var bbm = 0, tgt = null;
+    var stopGo = ke === 'kurir_rumah' ? 1.35 : 1.0;
     if (kend === 'mobil' && S.mobil) {
-      bbm = Math.min(S.mobil.isi * 0.9, Math.max(0.006, (km / Math.max(1, S.mobil.kml || 12)) / Math.max(1, S.mobil.tangki || 45)));
+      bbm = Math.min(S.mobil.isi * 0.9, Math.max(ke === 'kurir_rumah' ? 0.008 : 0.006, ((km / Math.max(1, S.mobil.kml || 12)) * stopGo) / Math.max(1, S.mobil.tangki || 45)));
       S.mobil.km = (S.mobil.km || 0) + km;
       if (window.KK_TANKI && window.KK_TANKI.ausServisBbm) window.KK_TANKI.ausServisBbm(S.mobil, km);
       tgt = 'mobil';
     } else if (S.motor) {
-      if (S.motor.bbm === 'listrik') { bbm = Math.min(S.motor.baterai * 0.9, Math.max(1, km)); tgt = 'motorEv'; }
-      else { bbm = Math.min(S.motor.isi * 0.9, Math.max(0.03, km / Math.max(1, S.motor.kml || 45))); tgt = 'motor'; }
+      if (S.motor.bbm === 'listrik') { bbm = Math.min(S.motor.baterai * 0.9, Math.max(ke === 'kurir_rumah' ? 0.6 : 1, km * stopGo)); tgt = 'motorEv'; }
+      else { bbm = Math.min(S.motor.isi * 0.9, Math.max(ke === 'kurir_rumah' ? 0.025 : 0.03, (km / Math.max(1, S.motor.kml || 45)) * stopGo)); tgt = 'motor'; }
       S.motor.km = (S.motor.km || 0) + km;
       if (window.KK_TANKI && window.KK_TANKI.ausServisBbm) window.KK_TANKI.ausServisBbm(S.motor, km);
     }
     if (S.diri) { S.diri.diTempat = null; S.diri.posisi = 'kedai'; }
     if (S.hp) S.hp.cas = false;
+    var minDur = ke === 'kurir_rumah' ? 3 : 6;
     S.transit = Object.assign({
       ke: ke,
       tujuanNama: ket,
-      total: Math.max(6, Math.round(mntDur)),
-      sisa: Math.max(6, Math.round(mntDur)),
+      total: Math.max(minDur, Math.round(mntDur)),
+      sisa: Math.max(minDur, Math.round(mntDur)),
       km: km,
       ket: ket,
       kabar: [],
@@ -5267,6 +5273,11 @@
     if (cmd === 'scan') {
       var rS = KR.scanMuatKloter(S);
       return selesaiKr(rS && rS.ok ? true : rS, rS && rS.teks);
+    }
+    if (cmd === 'keRumah') {
+      var rRm = KR.rencanaKeRumah(S);
+      if (typeof rRm === 'string') return selesaiKr(rRm);
+      return berangkatKurirTransit('kurir_rumah', rRm.km, rRm.menit, rRm.kend, rRm.judul, { mult: 1.0, multLayar: rRm.multLayar, rumahNo: rRm.paket.no });
     }
     if (cmd === 'antarSatu') {
       var rAs = KR.antarSatuPaket(S, parts[1] || 'pod');
@@ -12766,6 +12777,15 @@
       app.pesan = txKh; app.salah = false;
       return bukaHP('kurir');
     }
+    if (T.ke === 'kurir_rumah' && window.KK_KURIR) {
+      var rsRm = window.KK_KURIR.tibaDiRumah(S, T.km);
+      S.diri.posisi = 'kedai';
+      simpan(); perbaruiAksi(); perbaruiHUD(true);
+      var msgRm = rsRm.teks + (rsRm.kabar && rsRm.kabar.length ? (' ' + rsRm.kabar.join(' ')) : '');
+      toast(msgRm, 4200);
+      app.pesan = msgRm; app.salah = false;
+      return bukaHP('kurir');
+    }
     if (T.ke === 'kurir_kloter' && window.KK_KURIR) {
       var rsKk = window.KK_KURIR.selesaiAntarKloter(S, T.km);
       S.diri.posisi = 'kedai';
@@ -19898,7 +19918,7 @@
           else if (S.transit.bbmTarget === 'motorEv' && S.motor) S.motor.baterai = Math.max(0, S.motor.baterai - kurBbm);
           else if (S.transit.bbmTarget === 'motor' && S.motor) S.motor.isi = Math.max(0, S.motor.isi - kurBbm);
         }
-        if (S.transit.km > 0 && S.transit.kend !== 'pesawat' && S.transit.kend !== 'kaki' && S.transit.ke !== 'kurir_kloter' && S.transit.ke !== 'kurir_pickup') {
+        if (S.transit.km > 0 && S.transit.kend !== 'pesawat' && S.transit.kend !== 'kaki' && S.transit.ke !== 'kurir_kloter' && S.transit.ke !== 'kurir_pickup' && S.transit.ke !== 'kurir_rumah') {
           var trInfoK = transitLiveInfo(S.transit);
           var spdNow = (trInfoK && trInfoK.kmh > 0) ? trInfoK.kmh : (S.transit.kend === 'mobil' ? 60 : 45);
           if (S.transit.kmSelesai == null) {
