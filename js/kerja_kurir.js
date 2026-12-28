@@ -461,10 +461,49 @@
     h.bawaCod = jmlCod;
     h.kloterKe++;
     h.bawaArea = h.areas[(h.kloterKe - 1) % h.areas.length] || h.areas[0];
+    /* P874: Buat manifest antaran satu per satu (door-to-door) ke rumah penerima */
+    var daftarPkt = [];
+    var idxCod = {};
+    var cLeft = jmlCod;
+    while (cLeft > 0) {
+      var rc = acak(0, ambil - 1);
+      if (!idxCod[rc]) { idxCod[rc] = true; cLeft--; }
+    }
+    var namaDepan = ['Budi', 'Siti', 'Andi', 'Rina', 'Agus', 'Dewi', 'Dedi', 'Lestari', 'Eko', 'Fitri', 'Hendra', 'Maya', 'Rizki', 'Putri', 'Wahyu', 'Nisa', 'Yudi', 'Ayu', 'Tono', 'Wulan'];
+    var namaBelakang = ['Santoso', 'Wijaya', 'Saputra', 'Utami', 'Pratama', 'Hidayat', 'Kusuma', 'Permata', 'Setiawan', 'Puspita', 'Nugroho', 'Sari'];
+    var jalanList = ['Jl. Mawar', 'Jl. Melati', 'Jl. Ahmad Yani', 'Jl. Diponegoro', 'Jl. Sudirman', 'Gg. Damai', 'Gg. Sejahtera', 'Jl. Karya', 'Jl. Dahlia', 'Perum Indah'];
+    var prefResi = p.singkat.replace(/[^A-Z]/g, '').slice(0, 3) || 'EXP';
+    var fUpP = skalaUpah(S);
+    var totalKm = 0;
+    for (var pi = 0; pi < ambil; pi++) {
+      var isCodP = !!idxCod[pi];
+      var kmHop = Math.round((0.18 + Math.random() * 0.42) * 100) / 100;
+      totalKm += kmHop;
+      var nmP = namaDepan[acak(0, namaDepan.length - 1)] + ' ' + namaBelakang[acak(0, namaBelakang.length - 1)];
+      var alP = jalanList[acak(0, jalanList.length - 1)] + ' No. ' + acak(1, 148) + ', Kec. ' + h.bawaArea.nama;
+      var resiP = prefResi + acak(10000000, 99999999);
+      daftarPkt.push({
+        no: pi + 1,
+        resi: resiP,
+        nama: nmP,
+        isi: ISI_PAKET[acak(0, ISI_PAKET.length - 1)],
+        alamat: alP,
+        area: h.bawaArea.nama,
+        cod: isCodP,
+        codNom: isCodP ? bulat(acak(35000, 175000) * fUpP, 1000) : 0,
+        dramaCod: isCodP && Math.random() < 0.08,
+        kosong: Math.random() < 0.04,
+        km: kmHop,
+        menit: acak(3, 6),
+        status: 'menunggu'
+      });
+    }
+    h.daftarPaket = daftarPkt;
+    h.idxPaket = 0;
     /* Memakan 20 menit sortir & scan barcode di rak */
     S.menit = (S.menit || 0) + 20;
     if (S.diri) S.diri.stamina = Math.max(5, (S.diri.stamina || 60) - 4);
-    var kmEst = Math.round((4.5 + ambil * (k.armada === 'mobil' ? 0.34 : 0.28) + Math.random() * 3.5) * 10) / 10;
+    var kmEst = Math.round((4.5 + totalKm) * 10) / 10;
     h.kmKloter = kmEst;
     h.log.unshift('📱 Scan & muat Kloter #' + h.kloterKe + ': ' + ambil + ' paket (' + jmlCod + ' COD) → Kec. ' + h.bawaArea.nama + '.');
     return {
@@ -475,6 +514,59 @@
       area: h.bawaArea.nama,
       teks: '📱 Selesai scan barcode & susun ' + ambil + ' paket (' + jmlCod + ' COD, ' + (ambil - jmlCod) + ' Non-COD) ke ' + (k.armada === 'mobil' ? 'bagasi mobil' : tasInfo(k.tasId).nama) + ' — rute Kec. ' + h.bawaArea.nama + ' (~' + kmEst + ' km).'
     };
+  }
+
+  function paketSekarang(S) {
+    var k = siapkan(S), h = k.aktif ? harian(S) : null;
+    if (!h || !Array.isArray(h.daftarPaket) || h.idxPaket >= h.daftarPaket.length) return null;
+    return h.daftarPaket[h.idxPaket];
+  }
+  function antarSatuPaket(S, aksi) {
+    var k = siapkan(S), h = harian(S), p = perusahaanDari(k.perusahaan), j = jenjang(S);
+    var pk = paketSekarang(S);
+    if (!pk) return 'Semua paket di kloter ini sudah selesai diantar.';
+    var isHujan = !!(g.KK_DUNIA && g.KK_DUNIA.hujanSekarang && g.KK_DUNIA.hujanSekarang(S));
+    var fUp = skalaUpah(S), peak = h.peak || infoPeakSeason(S);
+    var mntHop = pk.menit + (isHujan ? 2 : 0);
+    S.menit = (S.menit || 0) + mntHop;
+    if (S.diri) {
+      S.diri.stamina = Math.max(4, (S.diri.stamina || 60) - (isHujan ? 0.6 : 0.35));
+      S.diri.kenyang = Math.max(0, (S.diri.kenyang || 60) - 0.3);
+      S.diri.minum = Math.max(0, (S.diri.minum || 60) - 0.4);
+    }
+    var kd = k.armada === 'mobil' ? S.mobil : S.motor;
+    if (kd) kd.km = (kd.km || 0) + pk.km;
+    var tarifP = bulat((k.armada === 'mobil' ? p.tarifPaketMobil : p.tarifPaketMotor) * j.multInsentif * peak.bonusMult * fUp, 100);
+    var msg = '';
+    if (aksi === 'rts' || (aksi === 'auto' && pk.kosong)) {
+      pk.status = 'rth';
+      h.gagal = (h.gagal || 0) + 1;
+      k.totalGagal = (k.totalGagal || 0) + 1;
+      msg = '↩️ #' + pk.no + ' ' + pk.nama + ' (' + pk.resi + '): ' + (pk.dramaCod ? 'Drama COD ditolak sesuai SOP (RTS).' : 'Rumah kosong / gagal antar (RTH balik Hub).');
+    } else {
+      pk.status = 'pod';
+      h.terkirim = (h.terkirim || 0) + 1;
+      k.totalSukses = (k.totalSukses || 0) + 1;
+      h.upahHari = (h.upahHari || 0) + tarifP;
+      if (pk.cod && pk.codNom > 0) {
+        k.codPegangan = (k.codPegangan || 0) + pk.codNom;
+        h.codMasukHari = (h.codMasukHari || 0) + pk.codNom;
+      }
+      msg = '📸 #' + pk.no + ' ' + pk.nama + ' POD sukses!' + (pk.cod ? (' 💵 COD +' + rp(pk.codNom, S)) : '') + ' · +' + rp(tarifP, S);
+    }
+    k.totalPaket = (k.totalPaket || 0) + 1;
+    h.idxPaket = (h.idxPaket || 0) + 1;
+    h.bawaPaket = Math.max(0, h.daftarPaket.length - h.idxPaket);
+    if (pk.cod) h.bawaCod = Math.max(0, (h.bawaCod || 0) - 1);
+    var selesaiKloter = h.bawaPaket <= 0;
+    if (selesaiKloter) {
+      h.daftarPaket = [];
+      h.idxPaket = 0;
+      msg += ' ✅ Kloter #' + h.kloterKe + ' tuntas! Kembali ke Hub untuk kloter berikutnya / Setor COD & Closing.';
+    }
+    h.log.unshift(msg);
+    if (h.log.length > 40) h.log.length = 40;
+    return { ok: true, selesaiKloter: selesaiKloter, paket: pk, teks: msg };
   }
 
   /* 3. Mulai Berangkat Antar Kloter (mengembalikan konfigurasi transit berkendara live) */
@@ -826,6 +918,8 @@
     tibaDiHub: tibaDiHub,
     scanMuatKloter: scanMuatKloter,
     rencanaAntarKloter: rencanaAntarKloter,
+    paketSekarang: paketSekarang,
+    antarSatuPaket: antarSatuPaket,
     selesaiAntarKloter: selesaiAntarKloter,
     rencanaPickupSeller: rencanaPickupSeller,
     selesaiPickupSeller: selesaiPickupSeller,

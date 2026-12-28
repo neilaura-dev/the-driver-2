@@ -5131,10 +5131,26 @@
       '<div class="chip-baris" style="margin-top:8px;flex-wrap:wrap">' +
       (!h.closing && !h.diHub && h.bawaPaket <= 0 ? '<button type="button" class="chip-tombol pilih" data-aksi="kurirEks:keHub">🏢 ' + (h.absen ? 'Kembali ke Hub' : 'Berangkat ke ' + esc(p.hubNama)) + '</button>' : '') +
       (!h.closing && h.diHub && h.bawaPaket <= 0 && h.sisaHub > 0 ? '<button type="button" class="chip-tombol pilih" data-aksi="kurirEks:scan">📱 Scan &amp; Muat Kloter (Maks ' + kap + ' pkt)</button>' : '') +
-      (!h.closing && h.bawaPaket > 0 ? '<button type="button" class="chip-tombol pilih" style="background:' + p.warna + ';color:#fff" data-aksi="kurirEks:antar">🚀 Berangkat Antar ' + h.bawaPaket + ' Paket (' + (h.kmKloter || 8) + ' km)</button>' : '') +
+      (!h.closing && h.bawaPaket > 0 ? '<button type="button" class="chip-tombol pilih" style="background:' + p.warna + ';color:#fff" data-aksi="kurirEks:antar">🚀 Antar Otomatis Sisa ' + h.bawaPaket + ' Paket</button>' : '') +
       (!h.closing && h.absen && h.bawaPaket <= 0 && !h.pickupDone ? '<button type="button" class="chip-tombol" data-aksi="kurirEks:pickup">🏪 Pick Up Seller (≥12.00)</button>' : '') +
       (!h.closing && h.absen && h.bawaPaket <= 0 && (h.terkirim > 0 || totCod > 0) ? '<button type="button" class="chip-tombol pilih" style="background:#0f766e;color:#fff" data-aksi="kurirEks:closing">💵 ' + (totCod > 0 ? ('Setor COD ' + rupiahPendek(totCod) + ' &amp; ') : '') + 'Closing Hub</button>' : '') +
       '</div></div></div>';
+
+    /* P874: Kartu Antar Satu Per Satu (Door-to-Door ke Rumah Penerima) */
+    var pkAkt = (h.bawaPaket > 0 && KR.paketSekarang) ? KR.paketSekarang(S) : null;
+    if (pkAkt) {
+      var totKloter = (h.daftarPaket && h.daftarPaket.length) || h.bawaPaket;
+      html += '<div class="kartu-item" style="margin:6px 0;border:2px solid ' + (pkAkt.cod ? '#f59e0b' : '#0ea5e9') + ';background:rgba(15,23,42,.04)"><div style="width:100%">' +
+        '<div class="ki-top"><span class="ki-tag" style="background:' + p.warna + ';color:#fff">Rumah #' + pkAkt.no + '/' + totKloter + '</span>' +
+        (pkAkt.cod ? ('<span class="ki-tag promo">💵 COD ' + formatUangAktif(pkAkt.codNom) + '</span>') : '<span class="ki-tag milik">✓ Non-COD</span>') +
+        '<span class="ki-tag">⏱️ ~' + pkAkt.menit + ' mnt</span></div>' +
+        '<b>🏠 ' + esc(pkAkt.nama) + ' · <small style="font-weight:700">' + esc(pkAkt.resi) + '</small></b>' +
+        '<small>📍 ' + esc(pkAkt.alamat) + '<br>📦 ' + esc(pkAkt.isi) + (pkAkt.dramaCod ? ' · <b style="color:#b91c1c">⚠️ Penerima minta buka paket dulu!</b>' : pkAkt.kosong ? ' · <b style="color:#b45309">⚠️ Rumah tampak sepi</b>' : '') + '</small>' +
+        '<div class="chip-baris" style="margin-top:8px;flex-wrap:wrap">' +
+        '<button type="button" class="chip-tombol pilih" data-aksi="kurirEks:antarSatu|pod">' + (pkAkt.cod ? ('💵 Terima COD ' + rupiahPendek(pkAkt.codNom) + ' &amp; POD') : '📸 Foto POD &amp; Serahkan') + '</button>' +
+        '<button type="button" class="chip-tombol bahaya-kecil" data-aksi="kurirEks:antarSatu|rts">↩️ Gagal / RTS (RTH)</button>' +
+        '</div></div></div>';
+    }
 
     /* Upgrade Tas Kurir / Bronjong (untuk motor) & Ganti Armada */
     html += '<h3 class="subjudul">🎒 Perlengkapan Kurir &amp; Armada</h3>' +
@@ -5247,6 +5263,11 @@
     if (cmd === 'scan') {
       var rS = KR.scanMuatKloter(S);
       return selesaiKr(rS && rS.ok ? true : rS, rS && rS.teks);
+    }
+    if (cmd === 'antarSatu') {
+      var rAs = KR.antarSatuPaket(S, parts[1] || 'pod');
+      if (rAs && rAs.ok && SUARA) SUARA.bunyi(parts[1] === 'rts' ? 'salah' : 'koin');
+      return selesaiKr(rAs && rAs.ok ? true : rAs, rAs && rAs.teks);
     }
     if (cmd === 'antar') {
       var rK = KR.rencanaAntarKloter(S);
