@@ -19873,7 +19873,7 @@
           else if (S.transit.bbmTarget === 'motorEv' && S.motor) S.motor.baterai = Math.max(0, S.motor.baterai - kurBbm);
           else if (S.transit.bbmTarget === 'motor' && S.motor) S.motor.isi = Math.max(0, S.motor.isi - kurBbm);
         }
-        if (S.transit.km > 0 && S.transit.kend !== 'pesawat' && S.transit.kend !== 'kaki') {
+        if (S.transit.km > 0 && S.transit.kend !== 'pesawat' && S.transit.kend !== 'kaki' && S.transit.ke !== 'kurir_kloter' && S.transit.ke !== 'kurir_pickup') {
           var trInfoK = transitLiveInfo(S.transit);
           var spdNow = (trInfoK && trInfoK.kmh > 0) ? trInfoK.kmh : (S.transit.kend === 'mobil' ? 60 : 45);
           if (S.transit.kmSelesai == null) {
@@ -19884,6 +19884,9 @@
           S.transit.sisa = Math.max(0, (S.transit.km - S.transit.kmSelesai) / Math.max(10, spdNow) * 60);
         } else {
           S.transit.sisa -= dMenit;
+          if (S.transit.km > 0 && S.transit.total > 0) {
+            S.transit.kmSelesai = S.transit.km * (1 - Math.max(0, S.transit.sisa) / S.transit.total);
+          }
         }
         if (S.transit.ke === 'antarmotor' && window.KK_ANTARMOTOR) {
           var uAm = 1 - Math.max(0, S.transit.sisa) / Math.max(0.1, S.transit.total), kbAm = window.KK_ANTARMOTOR.langkah(S, S.transit, uAm);
