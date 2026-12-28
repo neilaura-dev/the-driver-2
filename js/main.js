@@ -5251,12 +5251,12 @@
     if (cmd === 'antar') {
       var rK = KR.rencanaAntarKloter(S);
       if (typeof rK === 'string') return selesaiKr(rK);
-      return berangkatKurirTransit('kurir_kloter', rK.km, rK.menit, rK.kend, rK.judul, { mult: Math.max(2.5, rK.menit / 14) });
+      return berangkatKurirTransit('kurir_kloter', rK.km, rK.menit, rK.kend, rK.judul, { mult: 2.0 });
     }
     if (cmd === 'pickup') {
       var rP = KR.rencanaPickupSeller(S);
       if (typeof rP === 'string') return selesaiKr(rP);
-      return berangkatKurirTransit('kurir_pickup', rP.km, rP.menit, rP.kend, rP.judul, { mult: Math.max(2.2, rP.menit / 11) });
+      return berangkatKurirTransit('kurir_pickup', rP.km, rP.menit, rP.kend, rP.judul, { mult: 2.0 });
     }
     if (cmd === 'closing') {
       var rC = KR.setorCodDanClosing(S);

@@ -484,8 +484,9 @@
     if (!h || h.bawaPaket <= 0) return 'Belum ada paket dimuat. Scan & muat paket di Hub dulu.';
     var km = h.kmKloter || Math.round((5 + h.bawaPaket * 0.3) * 10) / 10;
     var isHujan = !!(g.KK_DUNIA && g.KK_DUNIA.hujanSekarang && g.KK_DUNIA.hujanSekarang(S));
-    /* Waktu realistis antar paket: ~2.6 menit per paket + waktu tempuh antar gang/desa */
-    var mntAntar = Math.max(25, Math.min(240, Math.round(h.bawaPaket * (isHujan ? 3.2 : 2.5) + km * 1.4)));
+    /* Waktu realistis antar paket: ~4.5 menit per paket (5.8 mnt saat hujan) + waktu tempuh antar gang/desa.
+       Contoh: 25 pkt ≈ 2.2 jam, 50 pkt ≈ 4.3 jam, 85 pkt ≈ 7.2 jam (08.30 → 15.45) */
+    var mntAntar = Math.max(45, Math.min(540, Math.round(h.bawaPaket * (isHujan ? 5.8 : 4.5) + km * 1.8)));
     h.diHub = false;
     return {
       ok: true,
